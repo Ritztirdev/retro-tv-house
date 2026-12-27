@@ -169,7 +169,7 @@ export function makeStage(host, glassElement, { onPick, onHover, onDragTape, onS
   }
   const feet = new Group(); scene.add(feet); // 足元（足音の鳴る場所）
   walker.onStep = (floor, k) => { feet.position.set(walker.x, walker.feet + 0.5, walker.z); const s = audio.at(feet); s.step(floor, k); if ((floor === "deck" || floor === "board") && Math.random() < 0.07) s.creak(); };
-  let rim = 0, aimAt = 0; const loop = now => { if (!stopped) { frame(now); requestAnimationFrame(loop); } };
+  let rim = 0, aimAt = 0; const loop = now => { if (stopped) return; frame(now); if (light.ready) requestAnimationFrame(loop); else setTimeout(() => loop(performance.now()), 0); }; // 準備中は画面の更新を待たずに進める（別のタブを見ていても進む）
   // 絵を描く準備（シェーダー）を、動き出す前にまとめて並行で済ませる。映り込みの有り・無しの2通り
   (async () => {
     const all = async () => { const old = renderer.getRenderTarget(); renderer.setRenderTarget(light.cubeTarget); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(old); await p; };
