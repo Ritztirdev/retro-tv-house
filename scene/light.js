@@ -79,8 +79,8 @@ export function makeLight(world, renderer, house, quality) {
   function bakeSome() {
     if (!job) {
       const name = ["day", "lamp", "tv"].find(n => todo.has(n) && (ready || !done.has(n))) || [...todo.keys()][0]; if (!name || (name === "day" && fadeDay < 1)) return false; let rooms = [...todo.get(name)]; todo.delete(name);
-      // 開いた直後は、いる部屋とその隣だけを先に済ませて入れるようにし、残りの部屋はあとから計算する
-      if (fresh.size) { const first = rooms.filter(i => near[here].has(i)), rest = rooms.filter(i => !near[here].has(i)); if (first.length && rest.length) { rooms = first; todo.set(name, new Set(rest)); } }
+      // 開いた直後は、いる部屋だけを先に済ませて入れるようにする。隣の部屋、残りの部屋の順にあとから計算する
+      if (fresh.size) for (const first of [rooms.filter(i => i === here), rooms.filter(i => near[here].has(i))]) if (first.length && first.length < rooms.length) { todo.set(name, new Set(rooms.filter(i => !first.includes(i)))); rooms = first; break; }
       const at = ROOMS[here], far = i => Math.hypot(ROOMS[i].cx - at.cx, ROOMS[i].cz - at.cz); rooms.sort((a, b) => far(a) - far(b));
       const g = name === "day" ? basis[front === "dayA" ? "dayB" : "dayA"] : basis[name]; if (name === "day" && done.has("day") && rooms.length < N) copyGrid(basis[front], g); job = { name, grid: g, pass: 0, at: 0, begin: true, rooms, list: rooms.flatMap(r => (cellsOf.get(r) || []).map(c => [c, r])) };
     }
