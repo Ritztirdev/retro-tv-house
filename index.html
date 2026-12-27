@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>レトロTVの家</title><meta name="description" content="昭和の平屋を歩き回り、茶の間のテレビデオで YouTube を見る。"><link rel="icon" href="assets/icon-32.png"><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body class="starting">
+<div id="stage" aria-label="昭和の平屋とテレビデオ"></div>
+<div id="glass"><div id="socket"></div></div>
+<div id="hud">
+<section id="now" aria-label="選局情報"><b id="now-ch">CH 01</b><div aria-live="polite"><h1 id="station-name">試験放送</h1><p id="program">カラーテストパターン</p><p id="status" role="status"></p></div><button id="key-setup" type="button" hidden>キーを設定する</button></section>
+<div id="dock" role="toolbar" aria-label="操作">
+<div class="views" role="group" aria-label="見る場所"><button type="button" id="walk" class="walk" aria-pressed="false">歩く</button><button type="button" id="places-open" aria-expanded="false" aria-controls="places">間取り図</button><button type="button" data-view="room">茶の間</button><button type="button" data-view="tv">テレビ</button><button type="button" data-view="screen">画面</button><button type="button" data-view="shelf">ビデオの棚</button></div>
+<div class="tools"><button type="button" id="guide-open">チャンネル</button><button type="button" id="finder-open">検索</button><button type="button" id="remote-open" aria-expanded="false" aria-controls="remote">リモコン</button><button type="button" id="picture-open" aria-expanded="false" aria-controls="picture">画質</button><button type="button" id="scenery-open" aria-expanded="false" aria-controls="scenery">景色</button><button type="button" id="tidy-open" aria-expanded="false" aria-controls="tidy">片付け</button><button type="button" id="settings-open" aria-expanded="false" aria-controls="settings">設定</button><button type="button" id="fullscreen" aria-pressed="false">全画面</button></div>
+</div>
+</div>
+<div id="start"><div class="start-in"><p class="start-sub">昭和の平屋で</p><h1>レトロTVの家</h1><div class="start-line"><i id="start-bar"></i></div><div class="start-go"><button type="button" id="start-go" disabled>家に入る</button><button type="button" id="start-tv" disabled>テレビの前に座る</button></div>
+<dl class="start-keys"><dt>マウス</dt><dd>見回す</dd><dt>W A S D</dt><dd>歩く（Shift で急ぐ、C でしゃがむ）</dd><dt>クリック</dt><dd>使う・開ける</dd><dt>右クリック</dt><dd>つかむ・置く</dd><dt>X</dt><dd>片付ける</dd><dt>Esc</dt><dd>マウスの矢印に戻す（Tab でまた歩く）</dd></dl>
+<dl class="start-keys start-touch"><dt>左下の丸</dt><dd>歩く</dd><dt>画面をなぞる</dt><dd>見回す</dd><dt>押す</dt><dd>使う・開ける</dd><dt>長く押す</dt><dd>つかんで動かす</dd></dl></div></div>
+<div id="aim" hidden><i></i><div><b id="aim-name"></b><span id="aim-keys"></span></div></div><div id="room-name" aria-live="polite"></div><div id="stick" hidden><i></i></div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="toast" role="status"></div>
+<div id="carry-bar" hidden><span class="by-pointer">クリックか、離して置く</span><span class="by-walk">クリックで置く</span>　<b>ホイール</b> 向きを変える<span id="carry-flip">　<b>スペース</b> 立てる・寝かせる</span>　<b>Esc</b> やめる</div>
+<section id="tape-card" aria-label="選んだテープ" hidden><button id="tape-close" class="x" aria-label="テープの説明を閉じる">×</button><canvas id="tape-label" width="1200" height="134"></canvas><h2 id="tape-title"></h2><p id="tape-info"></p><div class="row"><button id="tape-insert" class="main" type="button">デッキに入れる</button><button id="tape-write" type="button">ラベルを書く</button><button id="tape-back" type="button" hidden>棚に戻す</button><button id="tape-remove" type="button">捨てる</button></div></section>
+<section id="shelf-card" aria-label="新しいテープ" hidden><p id="shelf-count"></p><button id="blank-tape" type="button" class="main">空のテープを出す</button><button id="new-tape" type="button">動画を選んでテープを作る</button><p id="shelf-hint">テープをつかんで、テレビの差し込み口で離すと入ります。床やこたつの上、引き出しの中など、好きな所にも置けます。番組を見ているときに空のテープを入れると録画します。</p></section>
+<section id="remote" class="drawer" aria-label="リモコン" hidden><header><h2>リモコン</h2><button class="x" data-close="remote" aria-label="リモコンを閉じる">×</button></header>
+<div class="keys"><button type="button" data-key="power" class="power">電源</button><button type="button" data-key="eject">取り出し</button><button type="button" data-key="next">次の番組</button></div>
+<div class="keys nums" id="remote-nums"></div>
+<div class="keys pair"><div><span>チャンネル</span><button type="button" data-key="ch-up" aria-label="チャンネルを上げる">▲</button><button type="button" data-key="ch-down" aria-label="チャンネルを下げる">▼</button></div><div><span>音量</span><button type="button" data-key="vol-up" aria-label="音量を上げる">＋</button><button type="button" data-key="vol-down" aria-label="音量を下げる">−</button></div></div>
+<div class="keys four"><button type="button" data-key="rew" aria-label="巻き戻し">◀◀</button><button type="button" data-key="play" aria-label="再生">▶</button><button type="button" data-key="stop" aria-label="停止">■</button><button type="button" data-key="ff" aria-label="早送り">▶▶</button></div>
+<div class="keys"><button type="button" id="fit" aria-pressed="false">映像：全画面</button><a id="watch" target="_blank" rel="noopener" hidden>YouTubeで見る ↗</a></div></section>
+<section id="picture" class="drawer" aria-label="画質" hidden><header><h2>画質</h2><button class="x" data-close="picture" aria-label="画質の設定を閉じる">×</button></header><h3>画質</h3><div id="picture-presets" class="chips" role="group" aria-label="画質のおすすめ設定"></div><details><summary>細かく調整</summary><div id="picture-controls"></div></details></section>
+<section id="scenery" class="drawer" aria-label="窓の外の景色" hidden><header><h2>窓の外の景色</h2><button class="x" data-close="scenery" aria-label="景色の設定を閉じる">×</button></header>
+<div class="row"><button type="button" id="scenery-view" class="main">窓を見る</button><button type="button" id="open-all">窓を開け閉めする</button></div>
+<h3>場所</h3><div id="air-place" class="chips" role="group" aria-label="場所"></div><div class="row photo"><button type="button" id="photo-pick">写真を選ぶ</button><input id="photo-file" type="file" accept="image/*" hidden></div><p id="photo-note" class="note" hidden>「写真を選ぶ」で、パソコンの中の画像を窓の外に映せます。</p>
+<h3>時間</h3><div id="air-mode" class="chips" role="group" aria-label="時間"></div><h3>季節</h3><div id="air-season" class="chips" role="group" aria-label="季節"></div><h3>天気</h3><div id="air-weather" class="chips" role="group" aria-label="天気"></div></section>
+<section id="places" class="drawer wide" aria-label="間取り図" hidden><header><h2>間取り図</h2><button class="x" data-close="places" aria-label="間取り図を閉じる">×</button></header><p class="note">行きたい部屋を押します。上が北です。</p><svg id="plan" role="group" aria-label="家の間取り"></svg></section>
+<section id="tidy" class="drawer" aria-label="片付け" hidden><header><h2>片付け</h2><button class="x" data-close="tidy" aria-label="片付けを閉じる">×</button></header><p class="note">濃い色は出してある物、うすい色はしまった物です。押すと入れ替わります。</p><div id="tidy-list" class="chips"></div><div class="row tidy-row"><button type="button" id="tidy-season" class="main">季節に合わせる</button><button type="button" id="tidy-all">全部出す</button></div></section>
+<section id="settings" class="drawer" aria-label="設定" hidden><header><h2>設定</h2><button class="x" data-close="settings" aria-label="設定を閉じる">×</button></header>
+<label>見回す速さ<input id="feel-speed" type="range" min="30" max="250" step="5"></label>
+<label>見える広さ<input id="feel-fov" type="range" min="48" max="82" step="1"></label>
+<label>歩くときの揺れ<input id="feel-bob" type="checkbox"></label>
+<label>茶の間の照明<button type="button" id="lamp">照明：消えている</button></label>
+<label>ひもの先<select id="cord-type"><option value="wood">木のつまみ</option><option value="glow">蓄光</option></select></label>
+<label>家と外の音<input id="room-sound" type="range" min="0" max="100" step="5"></label>
+<label>動かした小物<button type="button" id="props-reset">元の場所に戻す</button></label>
+<label>描画のきれいさ<select id="quality"><option value="high">高い</option><option value="standard">標準</option><option value="light">軽い</option></select></label>
+<label>Language<select id="ui-language"></select></label>
+<h3>キーボード</h3><dl class="keys-help"><dt>↑ ↓</dt><dd>チャンネル</dd><dt>← →</dt><dd>音量</dd><dt>1〜8</dt><dd>直接選局</dd><dt>P</dt><dd>電源</dd><dt>W A S D</dt><dd>歩く（Shift で急ぐ）</dd><dt>C</dt><dd>しゃがむ・立つ</dd><dt>E・クリック</dt><dd>使う</dd><dt>G・右クリック</dt><dd>つかむ・置く</dd><dt>X</dt><dd>片付ける</dd><dt>Tab</dt><dd>歩く・矢印の切り替え</dd><dt>L</dt><dd>いる部屋の照明</dd><dt>V</dt><dd>見る場所を切り替え</dd><dt>F</dt><dd>全画面</dd></dl></section>
+<dialog id="finder" aria-labelledby="finder-title"><header><h2 id="finder-title">動画を検索</h2><button id="finder-close" aria-label="動画の検索を閉じる">×</button></header>
+<form id="finder-form"><label for="finder-input">YouTubeのURL、または検索したい言葉</label><div class="finder-line"><input id="finder-input" type="text" autocomplete="off"><button>決定</button></div></form>
+<p id="finder-status" role="status"></p><div id="finder-results"></div>
+<details id="key-box"><summary>APIキーの設定</summary><p>CH 02〜07 と検索を使うには、YouTubeの無料のAPIキーが必要です。料金はかからず、5分ほどで作れます。URLの貼り付けだけならキーなしで使えます。</p>
+<!-- キーの作り方。Googleの画面の住所（href）は、画面の作りが変わったらここを直す。TODO: Googleの画面のボタン名は2026-11時点の想定で、ログインした画面では未確認 -->
+<ol class="key-steps">
+<li><b id="key-step1">プロジェクトを作る</b><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener" aria-describedby="key-step1">Googleの画面を開く ↗</a><p>名前は何でもかまいません（例：retro-tv）。「作成」を押します。初めてのときは利用規約への同意を求められます。お支払い情報の登録や無料トライアルの案内が出たら、登録せずに閉じてください。</p></li>
+<li><b id="key-step2">YouTube Data API v3 を有効にする</b><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener" aria-describedby="key-step2">Googleの画面を開く ↗</a><p>画面の上のプロジェクト名が、1で作ったものになっているか確かめてから、「有効にする」を押します。</p></li>
+<li><b id="key-step3">キーを作る</b><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" aria-describedby="key-step3">Googleの画面を開く ↗</a><p>「認証情報を作成」→「APIキー」を選び、表示された長い文字列をコピーします。</p></li>
+<li><b>キーの使い道を絞る（おすすめ）</b><p>作ったキーの編集画面で「APIの制限」→「キーを制限」を選び、「YouTube Data API v3」だけにチェックを入れて保存します。</p></li>
+<li><b>ここに貼る</b><form id="key-form"><label for="key-input">APIキー</label><div class="finder-line"><input id="key-input" type="password" autocomplete="off" spellcheck="false"><button>保存して確認</button></div></form><p id="key-status" role="status"></p></li>
+</ol>
+<p>キーはこのブラウザーの中だけに保存します。人には教えないでください。</p></details></dialog>
+<dialog id="guide"><header><h2>チャンネル</h2><button id="guide-close" aria-label="チャンネルの一覧を閉じる">×</button></header><div id="station-list"></div>
+<details class="guide-more"><summary>番組の選び方</summary>
+<label class="guide-option"><input type="checkbox" id="live-only"> CH 02〜07 はライブ配信だけを放送する</label>
+<div class="guide-area"><label for="area-region">動画の国</label><select id="area-region"></select><label for="area-language">動画の言語</label><select id="area-language"></select></div>
+<p class="guide-note">CH 02〜07 と検索に使います。言語が登録されていない動画は、言語では絞り込めません。</p>
+<div class="guide-area"><label for="block-words">外す言葉</label><input id="block-words" type="text" autocomplete="off"></div>
+<p class="guide-note">題名か投稿者名にこの言葉を含む動画を、CH 02〜07 で放送しません。「、」で区切って並べます。</p>
+<fieldset class="guide-genres"><legend>マイチャンネルのジャンル（3つまで）</legend><div id="genre-list"></div></fieldset></details></dialog>
+<dialog id="tape-maker" aria-labelledby="maker-title"><header><h2 id="maker-title">新しいテープ</h2><button id="maker-close" aria-label="新しいテープを閉じる">×</button></header>
+<form id="tape-form"><label for="tape-source">YouTubeのURL、または検索したい言葉</label><div class="finder-line"><input id="tape-source" type="text" autocomplete="off"><button>探す</button></div></form>
+<p id="tape-status" role="status"></p><div id="tape-results"></div>
+<form id="tape-new" hidden><p id="tape-new-title"></p><label for="tape-name">ラベルに書く名前（Enter で改行）</label><div class="finder-line"><textarea id="tape-name" rows="2" autocomplete="off" placeholder="例：好きな曲"></textarea><button>テープを作る</button></div></form></dialog>
+<dialog id="label-editor" aria-labelledby="label-title"><header><h2 id="label-title">ラベルを書く</h2><button id="label-close" aria-label="ラベルを書く画面を閉じる">×</button></header>
+<div class="label-body">
+<div class="label-viewport"><div class="label-stage"><canvas id="label-canvas" aria-label="ラベルの見本。マウスや指、ペンでなぞると絵を描けます"></canvas></div></div>
+<div class="label-grid">
+<section><h3>文字</h3>
+<div class="label-row" role="radiogroup" aria-labelledby="label-orient-name"><span id="label-orient-name">向き</span><span id="label-orients" class="label-choices"></span></div>
+<label for="label-text">ラベルに書く名前（Enter で改行、3行まで）</label><textarea id="label-text" rows="3" autocomplete="off"></textarea>
+<div class="label-pair"><label for="label-line">変える行</label><select id="label-line"></select></div>
+<div class="label-pair"><label for="label-font">フォント</label><select id="label-font"></select></div>
+<div class="label-pair"><label for="label-size">文字の大きさ</label><select id="label-size"></select></div>
+<div class="label-row" role="radiogroup" aria-labelledby="label-align-name"><span id="label-align-name">寄せ方</span><span id="label-aligns" class="label-choices"></span></div>
+<div class="label-row"><span id="label-ink-name">文字の色</span><div id="label-inks" class="swatches" role="group" aria-labelledby="label-ink-name"></div></div>
+<div class="label-row"><span id="label-paper-name">紙の色</span><div id="label-papers" class="swatches" role="group" aria-labelledby="label-paper-name"></div></div>
+</section>
+<section><h3>お絵かき</h3>
+<p class="label-note">見本の上をマウスや指、ペンでなぞると描けます。塗りつぶしは、押した所とつながった同じ色の所を塗ります。</p>
+<div class="label-row" role="radiogroup" aria-labelledby="label-tool-name"><span id="label-tool-name">道具</span><span id="label-tools" class="label-choices"></span></div>
+<div class="label-pair"><label for="label-width">太さ</label><input id="label-width" type="range" step="1"><output id="label-width-value" for="label-width"></output></div>
+<div class="label-row"><span id="label-pen-name">ペンの色</span><div id="label-pen-colors" class="swatches" role="group" aria-labelledby="label-pen-name"></div></div>
+<div class="label-row"><span id="label-zoom-name">ズーム</span><span class="label-zoom"><button id="label-zoom-out" type="button" aria-label="縮小">−</button><output id="label-zoom-value" aria-labelledby="label-zoom-name">100%</output><button id="label-zoom-in" type="button" aria-label="拡大">＋</button></span></div>
+<div class="label-row"><button id="label-undo" type="button">ひとつ戻す</button><button id="label-clear" type="button">絵を全部消す</button></div>
+</section>
+</div></div>
+<div class="label-actions"><button id="label-save" type="button">保存</button><button id="label-cancel" type="button">やめる</button></div>
+</dialog>
+<dialog id="tape-recorded" aria-labelledby="recorded-title"><header><h2 id="recorded-title">録画したテープ</h2></header>
+<div class="tape-preview" aria-hidden="true"><span id="recorded-label" class="label-box"></span></div>
+<p id="recorded-info"></p>
+<div class="label-actions"><button id="recorded-write" type="button">ラベルを書く</button><button id="recorded-shelf" type="button">棚に置く</button></div>
+</dialog>
+</body></html>
