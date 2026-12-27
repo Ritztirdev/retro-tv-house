@@ -509,7 +509,7 @@ initPicture(crt); setVolume(volume, false); stage.tv.setLed(true); refreshShelf(
 go(["room", "tv", "screen", "shelf", "window"].includes(localStorage.getItem("view")) ? localStorage.getItem("view") : "room"); render();
 { // 光の計算が済むまで進み具合を見せ、「はじめる」で音と操作を始める
   const timer = setInterval(() => { const p = stage.light.ready ? 1 : stage.light.progress; $("start-bar").style.transform = `scaleX(${p})`; if (p < 1) return; clearInterval(timer); $("start").classList.add("ready"); $("start-go").disabled = $("start-tv").disabled = false; $("start-go").focus({ preventScroll: true }); }, 120);
-  const begin = walk => { if (started.on) return; started.on = true; stage.audio.start(); stage.refreshSounds(); $("start").classList.add("gone"); document.body.classList.remove("starting"); setTimeout(() => { $("start").hidden = true; }, 700); wake(); if (walk) { stage.visit("cha"); if (stage.canLock) stage.setWalking(true); } else go("tv"); };
+  const begin = walk => { if (started.on) return; started.on = true; stage.light.calm(); stage.audio.start(); stage.refreshSounds(); $("start").classList.add("gone"); document.body.classList.remove("starting"); setTimeout(() => { $("start").hidden = true; }, 700); wake(); if (walk) { stage.visit("cha"); if (stage.canLock) stage.setWalking(true); } else go("tv"); };
   $("start-go").onclick = () => begin(true); $("start-tv").onclick = () => begin(false); globalThis.__begin = begin;
 }
 globalThis.__retro = { stage, crt, state: () => ({ index, powered, volume, view: stage.view, program, video: { ...video }, deck: deckTape?.id ?? null, tuning, mode: crt.uniforms.mode.value, snow: crt.uniforms.snowMix.value, osd: crt.texts(), tapes: allTapes() }) }; // 動作確認用

@@ -21,10 +21,11 @@ swap("lights_pars_begin", "float spotAttenuation = getSpotAttenuation( spotLight
 swap("lights_fragment_begin", "getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] )", "getSpotShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ], spotLight.decay > 2.3 )");
 swap("shadowmap_pars_fragment", "#if NUM_SUN_LIGHT_SHADOWS > 0\n\t\tfloat getSunShadow(", `#if defined( SHADOWMAP_TYPE_PCF )
   float getSpotShadow( sampler2DShadow shadowMap, vec2 mapSize, float intensity, float bias, float radius, vec4 coord, bool wide ){
-    if(!wide) return getShadow(shadowMap,mapSize,intensity,bias,radius,coord);
-    vec2 e=abs(coord.xy/coord.w*2.-1.); float edge=max(e.x,e.y); if(coord.w<=0.||edge>=1.) return 1.;
-    float r=radius*min(6.,1.+dot(e,e)*9.), a=getShadow(shadowMap,mapSize,intensity,bias,r,coord), b=getShadow(shadowMap,mapSize,intensity,bias,r*.55,coord);
-    return mix((a+b)*.5,1.,smoothstep(.55,.97,edge)); }
+    float v=1.;
+    if(!wide) v=getShadow(shadowMap,mapSize,intensity,bias,radius,coord);
+    else { vec2 e=abs(coord.xy/coord.w*2.-1.); float edge=max(e.x,e.y);
+      if(coord.w>0.&&edge<1.){ float r=radius*min(6.,1.+dot(e,e)*9.); v=mix((getShadow(shadowMap,mapSize,intensity,bias,r,coord)+getShadow(shadowMap,mapSize,intensity,bias,r*.55,coord))*.5,1.,smoothstep(.55,.97,edge)); } }
+    return v; }
   #endif
   #if NUM_SUN_LIGHT_SHADOWS > 0\n\t\tfloat getSunShadow(`);
 ShaderChunk.lights_pars_begin = ROOM_GLSL + ShaderChunk.lights_pars_begin;
@@ -68,7 +69,7 @@ export function makeLight(world, renderer, house, quality) {
   function compose() { for (let z = 0; z < target.depth; z++) { U.z.value = z; renderer.setRenderTarget(target, z); renderer.render(flat, eye); } renderer.setRenderTarget(null); }
 
   // 計算の順番待ち。戸を開けたり日の光が変わったりするたびに、関係する部屋の分だけ、少しずつ（1コマに数個）計算する
-  let front = "dayA", fadeDay = 1, job = null, here = idx("cha"); const todo = new Map(), done = new Set(); let ready = false, perFrame = 8, pace = 4, progress = 0; // pace：1コマに使ってよい時間（ミリ秒）
+  let front = "dayA", fadeDay = 1, job = null, here = idx("cha"); const todo = new Map(), done = new Set(), fresh = new Set(ROOMS.map((r, i) => i)); let ready = false, hurry = true, perFrame = 8, pace = 4, progress = 0; // pace：1コマに使ってよい時間（ミリ秒）
   const everywhere = ROOMS.map((r, i) => i), want1 = (name, rooms) => { if (!todo.has(name)) todo.set(name, new Set()); for (const r of rooms) todo.get(name).add(r); };
   want1("day", everywhere); want1("lamp", everywhere); want1("tv", [idx("cha"), idx("za"), en]);
   const on = { day: () => [sun, porch, ...panes], lamp: () => [], tv: () => [tv] }, saved = new Map();
@@ -77,13 +78,16 @@ export function makeLight(world, renderer, house, quality) {
   const region = new Box3(); function copyGrid(from, to) { const t = from._renderTarget; region.min.set(0, 0, 0); region.max.set(t.width, t.height, t.depth); renderer.initRenderTarget(t); renderer.initRenderTarget(to._renderTarget); renderer.copyTextureToTexture(t.texture, to._renderTarget.texture, region); }
   function bakeSome() {
     if (!job) {
-      const name = ["day", "lamp", "tv"].find(n => todo.has(n)); if (!name || (name === "day" && fadeDay < 1)) return false; const rooms = [...todo.get(name)]; todo.delete(name); const at = ROOMS[here], far = i => Math.hypot(ROOMS[i].cx - at.cx, ROOMS[i].cz - at.cz); rooms.sort((a, b) => far(a) - far(b));
-      const g = name === "day" ? basis[front === "dayA" ? "dayB" : "dayA"] : basis[name]; if (name === "day" && done.has("day") && rooms.length < N) copyGrid(basis[front], g); job = { name, grid: g, pass: 0, at: 0, begin: true, list: rooms.flatMap(r => (cellsOf.get(r) || []).map(c => [c, r])) };
+      const name = ["day", "lamp", "tv"].find(n => todo.has(n) && (ready || !done.has(n))) || [...todo.keys()][0]; if (!name || (name === "day" && fadeDay < 1)) return false; let rooms = [...todo.get(name)]; todo.delete(name);
+      // 開いた直後は、いる部屋とその隣だけを先に済ませて入れるようにし、残りの部屋はあとから計算する
+      if (fresh.size) { const first = rooms.filter(i => near[here].has(i)), rest = rooms.filter(i => !near[here].has(i)); if (first.length && rest.length) { rooms = first; todo.set(name, new Set(rest)); } }
+      const at = ROOMS[here], far = i => Math.hypot(ROOMS[i].cx - at.cx, ROOMS[i].cz - at.cz); rooms.sort((a, b) => far(a) - far(b));
+      const g = name === "day" ? basis[front === "dayA" ? "dayB" : "dayA"] : basis[name]; if (name === "day" && done.has("day") && rooms.length < N) copyGrid(basis[front], g); job = { name, grid: g, pass: 0, at: 0, begin: true, rooms, list: rooms.flatMap(r => (cellsOf.get(r) || []).map(c => [c, r])) };
     }
     const keep = scene.environment; onlyThis(job.name); scene.environment = null; scene.remove(shown); scene.add(job.grid);
     try { let left = perFrame; while (left > 0 && job.at < job.list.length) { const r = job.list[job.at][1]; world.only(new Set([...near[r]].map(i => ROOMS[i].id)), () => { while (left > 0 && job.at < job.list.length && job.list[job.at][1] === r) { job.grid.bake(renderer, scene, { cubemapSize: 8, near: 0.15, far: 90, start: job.list[job.at][0], count: 1, pass: job.pass, begin: job.begin, updateShadows: false }); job.begin = false; job.at++; left--; } }); } } finally { scene.remove(job.grid); scene.add(shown); scene.environment = keep; restore(); }
-    if (!ready) progress = Math.min(1, ((job.name === "day" ? 0 : job.name === "lamp" ? 2 : 4) + job.pass + job.at / job.list.length) / 4);
-    if (job.at >= job.list.length) { job.at = 0; job.begin = true; job.pass++; if (job.pass > 1) { done.add(job.name); if (job.name === "day") { front = front === "dayA" ? "dayB" : "dayA"; fadeDay = ready ? 0 : 1; } job = null; dirty = true; } }
+    if (!ready) progress = Math.min(1, ((job.name === "day" ? 0 : job.name === "lamp" ? 2 : 4) + job.pass + job.at / job.list.length) / 6);
+    if (job.at >= job.list.length) { job.at = 0; job.begin = true; job.pass++; if (job.pass > 1) { done.add(job.name); if (job.name === "day") { for (const i of job.rooms) fresh.delete(i); front = front === "dayA" ? "dayB" : "dayA"; fadeDay = ready ? 0 : 1; } job = null; dirty = true; } }
     return true;
   }
 
@@ -130,9 +134,10 @@ export function makeLight(world, renderer, house, quality) {
     // 居る部屋が変わった
     enter(id) { const i = idx(id); if (i < 0 || i === here) return; here = i; const r = ROOMS[i]; cube.position.set(r.cx - 1, Math.min(9.5, r.y + 9.5), r.cz); envDue = true; if (chooseBulb()) api.moved?.(); applyRooms(); },
     setPace(q) { pace = q === "light" ? 3 : q === "high" ? 6 : 4; },
+    calm() { hurry = false; perFrame = 4; }, reflect, // calm：家に入った。ここからは動きを優先して、光の計算は少しずつ進める
     // force：動作確認用。待たずに全部計算する
     tick(dt, now, look = 0, force = false) {
-      if (force) { while (bakeSome() || fadeDay < 1) fadeDay = 1; ready = true; } else { const t = performance.now(); if (bakeSome()) { const ms = performance.now() - t; perFrame = clamp(Math.round(perFrame * clamp((ready ? pace : 30) / Math.max(0.5, ms), 0.6, 1.5)), ready ? 1 : 8, ready ? 40 : 120); } if (!ready && done.has("day") && done.has("lamp")) { ready = true; perFrame = 6; } }
+      if (force) { while (bakeSome() || fadeDay < 1) fadeDay = 1; ready = true; } else { const t = performance.now(); if (bakeSome()) { const ms = performance.now() - t; perFrame = clamp(Math.round(perFrame * clamp((ready && !hurry ? pace : 30) / Math.max(0.5, ms), 0.6, 1.5)), ready && !hurry ? 1 : 8, ready && !hurry ? 40 : 120); } if (!ready && ["day", "lamp", "tv"].every(n => done.has(n))) { ready = true; } }
       if (fadeDay < 1) { fadeDay = Math.min(1, fadeDay + dt * 3.2); dirty = true; if (fadeDay >= 1) envDue = true; }
       if (dirty) { const A = front === "dayA" ? fadeDay : 1 - fadeDay; U.wa.value = A * BOUNCE; U.wb.value = (1 - A) * BOUNCE; U.wd.value.set(tv.color.r, tv.color.g, tv.color.b).multiplyScalar(tv.intensity / 10); compose(); dirty = false; }
       const goal = want / (1 + look * 0.15); exposure += (goal - exposure) * (force ? 1 : 1 - Math.exp(-dt * (goal < exposure ? 5 : 1.6)));

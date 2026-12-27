@@ -34,7 +34,7 @@ export function makeStage(host, glassElement, { onPick, onHover, onDragTape, onS
   // 影の絵は、反射光や映り込みの計算より先に作る。何も映らない向きの小さなカメラで描き、影の分だけを更新する
   const shadowEye = new PerspectiveCamera(1, 1, 0.1, 0.2), shadowOut = new WebGLRenderTarget(1, 1); shadowEye.position.set(0, 9000, 0); shadowEye.rotation.x = Math.PI / 2; shadowEye.layers.enable(1); shadowEye.layers.enable(2);
   const drawShadows = () => { renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(shadowOut); renderer.render(scene, shadowEye); renderer.setRenderTarget(null); };
-  const bornAt = performance.now();
+  let bornAt = performance.now();
   let shadowsDirty = true, shadowAt = 0; const touch = () => { shadowsDirty = true; };
   const world = makeWorld(scene), house = makeHouse(world, audio), light = makeLight(world, renderer, house, quality), outside = makeOutside(scene), post = makePost(renderer), hooks = {}; light.moved = touch; audio.setHouse(house); house.onSlide(() => {});
   const inner = { blank: () => hooks.blank?.(), remote: () => hooks.remote?.(), stowed: () => hooks.stowed?.(), sit: t => sitOn(t), moved: touch, lamp: (id, l) => hooks.lamp?.(id, l), near: id => near(id), reset: id => placing.forget(id), wind: () => { const o = house.glassOpen; return o * (0.45 + 0.35 * Math.sin(time * 0.21) + 0.2 * Math.sin(time * 0.9)) + (setting.weather === "rain" ? 0.4 * o : 0); } };
@@ -169,7 +169,14 @@ export function makeStage(host, glassElement, { onPick, onHover, onDragTape, onS
   }
   const feet = new Group(); scene.add(feet); // 足元（足音の鳴る場所）
   walker.onStep = (floor, k) => { feet.position.set(walker.x, walker.feet + 0.5, walker.z); const s = audio.at(feet); s.step(floor, k); if ((floor === "deck" || floor === "board") && Math.random() < 0.07) s.creak(); };
-  let rim = 0, aimAt = 0; const loop = now => { if (!stopped) { frame(now); requestAnimationFrame(loop); } }; requestAnimationFrame(loop);
+  let rim = 0, aimAt = 0; const loop = now => { if (!stopped) { frame(now); requestAnimationFrame(loop); } };
+  // 絵を描く準備（シェーダー）を、動き出す前にまとめて並行で済ませる。映り込みの有り・無しの2通り
+  (async () => {
+    const all = async () => { const old = renderer.getRenderTarget(); renderer.setRenderTarget(light.cubeTarget); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(old); await p; };
+    const limit = new Promise(done => setTimeout(done, 30000));
+    try { await Promise.race([all(), limit]); if (!stopped) { light.reflect(); await Promise.race([all(), limit]); } } catch (e) { console.warn("[レトロTV] 先に準備できませんでした：", e); }
+    bornAt = last = performance.now(); if (!stopped) requestAnimationFrame(loop);
+  })();
 
   return {
     house, walker, feel, stick, setFov: v => { goal.fov = v; }, audio, visit, setWalking, canLock, get walking() { return walking; }, get here() { return here; }, get rooms() { return visible; }, tvHeard: () => audio.heard(SCREEN_AT, "cha"), tidyThing: id => placing.stow(id, true), grab, tidy, use: () => use(hit(center())), crouch: () => { walker.pose = walker.pose === "stand" ? "crouch" : "stand"; },
